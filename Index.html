@@ -1,0 +1,2690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Active Admin Shift Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+    <!-- Top Navigation & Live Clock Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <!-- View Switcher Tabs (Dashboard vs File Leave vs Filed Leaves vs Rest Days) -->
+            <nav class="flex flex-wrap items-center justify-center bg-slate-100 p-1 rounded-2xl border border-slate-200/80 gap-1">
+                <button type="button" id="tab-dashboard-btn"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white text-indigo-600 shadow-xs transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-gauge-high"></i>
+                    <span>Shift Monitor</span>
+                </button>
+                <button type="button" id="tab-leave-btn"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-calendar-minus text-amber-500"></i>
+                    <span>File Leave</span>
+                </button>
+                <button type="button" id="tab-filed-leaves-btn"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-clipboard-list text-emerald-600"></i>
+                    <span>Filed Leaves</span>
+                </button>
+                <button type="button" id="tab-rest-days-btn"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-bed text-purple-600"></i>
+                    <span>Rest Days</span>
+                </button>
+            </nav>
+
+            <!-- Live Clock & Date Badge -->
+            <div class="flex items-center gap-4 bg-slate-100 px-4 py-2 rounded-2xl border border-slate-200/80">
+                <div class="text-right">
+                    <div id="live-time" class="text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums tracking-tight">--:--:-- --</div>
+                    <div id="live-date" class="text-xs font-medium text-slate-500">Loading date...</div>
+                </div>
+                <div class="h-8 w-px bg-slate-300"></div>
+                <div class="flex items-center gap-2">
+                    <span class="relative flex h-3 w-3">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                    </span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Live</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Custom Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 10-Day Upcoming Leave Reminder Banner -->
+    <div id="upcoming-leave-banner" class="hidden bg-amber-50 border-b border-amber-200/90">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 text-amber-900 font-semibold">
+                <span class="w-6 h-6 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-bell text-[11px]"></i>
+                </span>
+                <span id="upcoming-leave-banner-text">You have upcoming filed leave(s) within 10 days.</span>
+            </div>
+            <button type="button" id="view-upcoming-leaves-btn" class="self-start sm:self-auto px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold transition shrink-0">
+                View Filed Leaves
+            </button>
+        </div>
+    </div>
+
+    <!-- Admin Help Logs Modal -->
+    <div id="logs-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/70">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="modal-admin-avatar"></div>
+                    <div class="min-w-0">
+                        <h3 id="modal-admin-name" class="text-base font-extrabold text-slate-900 truncate">Admin Name</h3>
+                        <p id="modal-admin-subtitle" class="text-xs font-medium text-slate-500">Help Request History</p>
+                    </div>
+                </div>
+                <button type="button" id="close-logs-modal" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition shrink-0">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto flex-1 space-y-2.5" id="modal-logs-list">
+                <!-- Logs populated dynamically -->
+            </div>
+            <div class="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-2">
+                <button type="button" id="clear-admin-logs-btn" class="text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-trash-can"></i>
+                    <span>Clear Logs</span>
+                </button>
+                <button type="button" id="done-logs-modal" class="text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-xl transition">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Support Message Builder Modal -->
+    <div id="support-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between gap-3 bg-emerald-50/70">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="support-modal-avatar"></div>
+                    <div class="min-w-0">
+                        <h3 id="support-modal-admin-name" class="text-base font-extrabold text-slate-900 truncate">Ask Support</h3>
+                        <p class="text-xs font-medium text-emerald-700">Fill in details before sending to WhatsApp</p>
+                    </div>
+                </div>
+                <button type="button" id="close-support-modal" class="w-8 h-8 rounded-xl bg-white/80 hover:bg-white text-slate-500 hover:text-slate-800 flex items-center justify-center transition shrink-0">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto flex-1 space-y-4">
+                <div>
+                    <label for="support-student" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Student</label>
+                    <input type="text" id="support-student" placeholder="e.g., Jonny"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition">
+                </div>
+                <div>
+                    <label for="support-session-id" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Session ID</label>
+                    <input type="text" id="support-session-id" placeholder="e.g., 123242"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition">
+                </div>
+                <div>
+                    <label for="support-reason" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Reason</label>
+                    <textarea id="support-reason" rows="2" placeholder="e.g., Accidentally left the zoom"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"></textarea>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Message Preview</span>
+                        <button type="button" id="copy-support-msg-btn" class="text-[11px] font-semibold text-indigo-600 hover:underline flex items-center gap-1">
+                            <i class="fa-regular fa-copy"></i> Copy
+                        </button>
+                    </div>
+                    <div id="support-message-preview" class="bg-slate-900 text-slate-100 rounded-xl p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap border border-slate-800"></div>
+                </div>
+            </div>
+            <div class="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+                <button type="button" id="cancel-support-modal" class="text-xs font-bold text-slate-600 hover:text-slate-800 bg-white border border-slate-200 px-4 py-2.5 rounded-xl transition">
+                    Cancel
+                </button>
+                <button type="button" id="send-support-whatsapp-btn" class="text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2">
+                    <i class="fa-brands fa-whatsapp text-sm"></i>
+                    <span>Send to WhatsApp</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Short-Notice Class Cancellation Modal -->
+    <div id="cancel-class-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between gap-3 bg-rose-50/80">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="cancel-modal-avatar"></div>
+                    <div class="min-w-0">
+                        <h3 id="cancel-modal-admin-name" class="text-base font-extrabold text-slate-900 truncate">Cancel Class</h3>
+                        <p class="text-xs font-medium text-rose-700">Short-notice class cancellation for today's shift</p>
+                    </div>
+                </div>
+                <button type="button" id="close-cancel-modal" class="w-8 h-8 rounded-xl bg-white/80 hover:bg-white text-slate-500 hover:text-slate-800 flex items-center justify-center transition shrink-0">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto flex-1 space-y-4">
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="cancel-class-time" class="block text-xs font-bold uppercase tracking-wider text-slate-600">Class Time(s) * <span class="font-normal normal-case text-slate-400">(:00 or :30 only)</span></label>
+                        <button type="button" id="add-cancel-time-btn" class="text-[11px] font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg transition flex items-center gap-1">
+                            <i class="fa-solid fa-plus text-[10px]"></i>
+                            <span>Add Time</span>
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <select id="cancel-class-time"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition">
+                            <!-- Populated dynamically with 30-min rounded slots -->
+                        </select>
+                    </div>
+                    <div id="cancel-selected-times-list" class="flex flex-wrap gap-1.5 mt-2">
+                        <!-- Added time chips appear here -->
+                    </div>
+                </div>
+                <div>
+                    <label for="cancel-class-reason" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Reason *</label>
+                    <textarea id="cancel-class-reason" rows="2" placeholder="e.g., emergency / not feeling well"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition"></textarea>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Message Preview</span>
+                        <button type="button" id="copy-cancel-msg-btn" class="text-[11px] font-semibold text-indigo-600 hover:underline flex items-center gap-1">
+                            <i class="fa-regular fa-copy"></i> Copy
+                        </button>
+                    </div>
+                    <div id="cancel-message-preview" class="bg-slate-900 text-slate-100 rounded-xl p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap border border-slate-800"></div>
+                </div>
+            </div>
+            <div class="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+                <button type="button" id="cancel-cancel-modal" class="text-xs font-bold text-slate-600 hover:text-slate-800 bg-white border border-slate-200 px-4 py-2.5 rounded-xl transition">
+                    Close
+                </button>
+                <button type="button" id="send-cancel-whatsapp-btn" class="text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2">
+                    <i class="fa-brands fa-whatsapp text-sm"></i>
+                    <span>Send Cancellation</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Container -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+
+        <!-- VIEW 1: SHIFT MONITOR DASHBOARD -->
+        <div id="dashboard-view" class="space-y-10">
+
+        <!-- SECTION 1: CURRENTLY ACTIVE ADMINS (HERO DISPLAY) -->
+        <section aria-labelledby="active-heading" class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h2 id="active-heading" class="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                        Currently On Duty &amp; Supervisors
+                    </h2>
+                    <p class="text-sm text-slate-500">Showing active admins on shift right now, plus Supervisors available anytime for support or leave filing.</p>
+                </div>
+
+                <!-- Optional Time Simulator Toggle for Testing -->
+                <div class="flex items-center gap-2 self-start sm:self-auto bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs text-xs">
+                    <label for="sim-toggle" class="font-medium text-slate-600 cursor-pointer select-none flex items-center gap-1.5">
+                        <i class="fa-regular fa-clock text-indigo-500"></i>
+                        <span>Test Time:</span>
+                    </label>
+                    <input type="checkbox" id="sim-toggle" class="rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                    <input type="datetime-local" id="sim-datetime" disabled class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-slate-700 font-medium disabled:opacity-40 focus:outline-none focus:border-indigo-500">
+                </div>
+            </div>
+
+            <!-- Active Admin Cards Container -->
+            <div id="active-admins-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <!-- Populated dynamically via JS -->
+            </div>
+
+            <!-- Empty State when nobody is on shift -->
+            <div id="no-active-state" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center">
+                <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center mx-auto mb-3">
+                    <i class="fa-solid fa-moon text-2xl"></i>
+                </div>
+                <h3 class="text-base font-bold text-slate-900">No Admin Currently On Shift</h3>
+                <p class="text-sm text-slate-500 max-w-md mx-auto mt-1">
+                    None of the configured admins are scheduled for this exact hour and day of the week. Check the full schedule below or add a new shift.
+                </p>
+            </div>
+        </section>
+
+        <!-- SECTION 1.5: HELP REQUEST ANALYTICS (GRAPH + TOP & LEAST ADMINS) -->
+        <section aria-labelledby="analytics-heading" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h2 id="analytics-heading" class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-column text-indigo-600"></i>
+                        <span>Help Request Analytics</span>
+                    </h2>
+                    <p class="text-xs text-slate-500">Overview of how often you ask each admin for help.</p>
+                </div>
+                <div id="total-helps-badge" class="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold">
+                    Total Requests: 0
+                </div>
+            </div>
+
+            <!-- Top & Least Asked Admin Highlight Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Most Asked (Top) Admin -->
+                <div class="p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/60 border border-amber-200/80 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
+                            <i class="fa-solid fa-trophy text-base"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 block">Most Asked Admin (Top)</span>
+                            <div id="top-admin-info" class="text-sm font-extrabold text-slate-900 truncate mt-0.5">No data yet</div>
+                        </div>
+                    </div>
+                    <div id="top-admin-count" class="px-3 py-1 rounded-xl bg-white border border-amber-200 text-amber-700 text-xs font-extrabold shrink-0">
+                        0 helps
+                    </div>
+                </div>
+
+                <!-- Least Asked Admin -->
+                <div class="p-4 rounded-2xl bg-gradient-to-br from-sky-50 to-indigo-50/60 border border-sky-200/80 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                            <i class="fa-solid fa-arrow-trend-down text-base"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-700 block">Least Asked Admin</span>
+                            <div id="least-admin-info" class="text-sm font-extrabold text-slate-900 truncate mt-0.5">No data yet</div>
+                        </div>
+                    </div>
+                    <div id="least-admin-count" class="px-3 py-1 rounded-xl bg-white border border-sky-200 text-sky-700 text-xs font-extrabold shrink-0">
+                        0 helps
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Bar Chart -->
+            <div class="pt-2">
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-3">
+                    <span>Help Requests per Admin</span>
+                    <span class="text-[11px] text-slate-400">Click any bar or name to view timestamps</span>
+                </div>
+                <div id="help-analytics-chart" class="space-y-3">
+                    <!-- Chart bars populated dynamically via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: ADD / EDIT ADMIN FORM & FULL ROSTER -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- Left Column: Shift Configuration Form (5 cols on lg) -->
+            <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                <div class="flex items-center justify-between mb-5">
+                    <h3 id="form-title" class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-user-plus text-indigo-600"></i>
+                        <span>Add Admin Schedule</span>
+                    </h3>
+                    <button type="button" id="cancel-edit-btn" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg transition">
+                        Cancel Edit
+                    </button>
+                </div>
+
+                <form id="admin-form" class="space-y-4">
+                    <input type="hidden" id="admin-id">
+
+                    <!-- Admin Profile Picture Upload -->
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Profile Picture (Optional)</label>
+                        <div class="flex items-center gap-3.5 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                            <div id="avatar-preview-box" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white font-extrabold text-lg flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
+                                <i class="fa-solid fa-user text-xl"></i>
+                            </div>
+                            <div class="flex-1 min-w-0 space-y-1.5">
+                                <input type="file" id="admin-avatar-input" accept="image/*" class="hidden">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" id="upload-avatar-btn" class="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+                                        <i class="fa-solid fa-camera text-indigo-600"></i>
+                                        <span>Upload Photo</span>
+                                    </button>
+                                    <button type="button" id="remove-avatar-btn" class="hidden px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg text-xs font-semibold transition">
+                                        Remove
+                                    </button>
+                                </div>
+                                <p class="text-[11px] text-slate-400">JPG, PNG, or WebP. Automatically resized for fast storage.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Admin Name -->
+                    <div>
+                        <label for="admin-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Admin Name *</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                                <i class="fa-solid fa-user text-sm"></i>
+                            </span>
+                            <input type="text" id="admin-name" required placeholder="e.g., Sarah Jenkins"
+                                class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
+                        </div>
+                    </div>
+
+                    <!-- Admin Role: Supervisor Checkbox -->
+                    <div class="p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl">
+                        <label for="admin-is-supervisor" class="flex items-center justify-between gap-3 cursor-pointer select-none">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-crown text-xs"></i>
+                                </div>
+                                <div>
+                                    <span class="block text-xs font-extrabold text-slate-900">Supervisor Role</span>
+                                    <span class="block text-[11px] text-slate-500">Check if this admin receives Leave Filing requests</span>
+                                </div>
+                            </div>
+                            <input type="checkbox" id="admin-is-supervisor" class="w-5 h-5 rounded-md text-amber-600 focus:ring-amber-500 border-slate-300 cursor-pointer">
+                        </label>
+                    </div>
+
+                    <!-- WhatsApp Number -->
+                    <div>
+                        <label for="admin-whatsapp" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">WhatsApp Number *</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-emerald-600">
+                                <i class="fa-brands fa-whatsapp text-base"></i>
+                            </span>
+                            <input type="tel" id="admin-whatsapp" required placeholder="e.g., +63 912 345 6789"
+                                class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">Include country code (e.g., +63, +1, +44) for direct WhatsApp chat links.</p>
+                    </div>
+
+                    <!-- First Shift (Start) & Last Shift (End) -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="shift-start" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">First Shift (Start) *</label>
+                            <input type="time" id="shift-start" required value="08:00"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
+                        </div>
+                        <div>
+                            <label for="shift-end" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Last Shift (End) *</label>
+                            <input type="time" id="shift-end" required value="17:00"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
+                        </div>
+                    </div>
+                    <p id="overnight-hint" class="hidden text-xs text-amber-700 bg-amber-50 border border-amber-200/80 px-3 py-2 rounded-xl flex items-center gap-2">
+                        <i class="fa-solid fa-moon text-amber-500"></i>
+                        <span>Overnight shift detected (ends the next morning).</span>
+                    </p>
+
+                    <!-- Working Days vs Off Days Selector -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Working Days *</label>
+                            <div class="space-x-2 text-[11px] font-semibold">
+                                <button type="button" id="select-weekdays" class="text-indigo-600 hover:underline">Mon-Fri</button>
+                                <span class="text-slate-300">|</span>
+                                <button type="button" id="select-alldays" class="text-indigo-600 hover:underline">All Days</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-7 gap-1.5" id="days-selector">
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="work-day" value="0" class="peer sr-only">
+                                <div class="text-center py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-400 text-xs font-bold peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition select-none">
+                                    Sun
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="work-day" value="1" checked class="peer sr-only">
+                                <div class="text-center py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-400 text-xs font-bold peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition select-none">
+                                    Mon
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="work-day" value="2" checked class="peer sr-only">
+                                <div class="text-center py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-400 text-xs font-bold peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition select-none">
+                                    Tue
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="work-day" value="3" checked class="peer sr-only">
+                                <div class="text-center py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-400 text-xs font-bold peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition select-none">
+                                    Wed
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="work-day" value="4" checked class="peer sr-only">
+                                <div class="text-center py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-400 text-xs font-bold peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition select-none">
+                                    Thu
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="work-day" value="5" checked class="peer sr-only">
+                                <div class="text-center py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-400 text-xs font-bold peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition select-none">
+                                    Fri
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="work-day" value="6" class="peer sr-only">
+                                <div class="text-center py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-400 text-xs font-bold peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 transition select-none">
+                                    Sat
+                                </div>
+                            </label>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1.5">Highlighted days = <span class="text-indigo-600 font-semibold">Work</span>. Unselected days = <span class="text-slate-500 font-semibold">Off</span>.</p>
+                    </div>
+
+                    <!-- Admin Form Footer / Submit Button -->
+                    <button type="submit" id="submit-btn"
+                        class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold text-sm rounded-xl shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-check"></i>
+                        <span>Save Admin Schedule</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Right Column: Complete Admin Roster (7 cols on lg) -->
+            <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">All Scheduled Admins</h3>
+                        <p class="text-xs text-slate-500">Full team roster showing working shifts and off days.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                        <!-- Hidden file input for JSON import -->
+                        <input type="file" id="import-json-input" accept=".json,application/json" class="hidden">
+                        <button type="button" id="import-json-btn" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-xl transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-import"></i>
+                            <span>Import JSON</span>
+                        </button>
+                        <button type="button" id="export-json-btn" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-export"></i>
+                            <span>Export JSON</span>
+                        </button>
+                        <button type="button" id="reset-demo-btn" class="text-xs font-semibold text-slate-500 hover:text-indigo-600 bg-slate-100 hover:bg-indigo-50 px-3 py-1.5 rounded-xl transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-rotate"></i>
+                            <span>Sample Data</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Roster List -->
+                <div id="roster-list" class="space-y-3">
+                    <!-- Populated dynamically via JS -->
+                </div>
+            </div>
+
+        </section>
+        </div>
+
+        <!-- VIEW 2: FILE LEAVE PAGE (EXCLUSIVE FOR SUPERVISORS) -->
+        <div id="leave-view" class="hidden space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-xl font-extrabold text-slate-900 flex items-center gap-2.5">
+                        <span class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm">
+                            <i class="fa-solid fa-calendar-minus"></i>
+                        </span>
+                        <span>File Leave Request</span>
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-1">Select a Supervisor, pick your leave date(s) and shift times, and send directly on WhatsApp.</p>
+                </div>
+                <button type="button" id="back-to-monitor-btn" class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span>Back to Shift Monitor</span>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                <!-- Left Column: Leave Builder Form (7 cols) -->
+                <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+                    <!-- Select Supervisor -->
+                    <div>
+                        <label for="leave-supervisor-select" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                            Select Supervisor *
+                        </label>
+                        <select id="leave-supervisor-select"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition">
+                            <!-- Populated dynamically with admins marked as Supervisor -->
+                        </select>
+                        <p id="no-supervisor-hint" class="hidden text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2 rounded-xl mt-2">
+                            <i class="fa-solid fa-circle-info mr-1"></i>
+                            No Supervisor found yet. Go to <strong>Shift Monitor</strong> and check <strong>Supervisor Role</strong> on an admin first.
+                        </p>
+                    </div>
+
+                    <!-- Leave Date & Shift Entries -->
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                                Leave Date(s) &amp; Shift Checkmarks *
+                            </label>
+                            <button type="button" id="add-leave-slot-btn"
+                                class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-plus"></i>
+                                <span>Add Another Date</span>
+                            </button>
+                        </div>
+
+                        <div id="leave-slots-container" class="space-y-3">
+                            <!-- Dynamic leave date + 1st/2nd shift checkboxes -->
+                        </div>
+                    </div>
+
+                    <!-- Reason Input -->
+                    <div>
+                        <label for="leave-reason" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                            Reason *
+                        </label>
+                        <textarea id="leave-reason" rows="3" placeholder="Enter your reason for leave..."
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"></textarea>
+                    </div>
+                </div>
+
+                <!-- Right Column: Live Message Preview & Send Button (5 cols) -->
+                <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4 sticky top-24">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                            <i class="fa-brands fa-whatsapp text-emerald-600 text-lg"></i>
+                            <span>WhatsApp Message Preview</span>
+                        </h3>
+                        <button type="button" id="copy-leave-msg-btn"
+                            class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold transition flex items-center gap-1">
+                            <i class="fa-regular fa-copy"></i>
+                            <span>Copy</span>
+                        </button>
+                    </div>
+
+                    <!-- Selected Supervisor Card -->
+                    <div id="selected-supervisor-card" class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 flex items-center gap-3">
+                        <!-- Populated dynamically -->
+                    </div>
+
+                    <!-- Less than 7 Days Penalty Warning (UI Only - NOT included in WhatsApp message) -->
+                    <div id="leave-penalty-warning" class="hidden p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2.5 text-xs">
+                        <i class="fa-solid fa-triangle-exclamation text-rose-600 text-sm mt-0.5 shrink-0"></i>
+                        <div>
+                            <span class="block font-extrabold">Short-Notice Leave Warning</span>
+                            <span id="leave-penalty-warning-text" class="block mt-0.5 font-medium text-rose-700">Filing less than 7 days in advance — a penalty may apply.</span>
+                        </div>
+                    </div>
+
+                    <!-- Live Formatted Text Box -->
+                    <div class="bg-slate-900 text-slate-100 rounded-2xl p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap border border-slate-800 shadow-inner" id="leave-message-preview"></div>
+
+                    <!-- Send via WhatsApp CTA -->
+                    <button type="button" id="send-leave-whatsapp-btn"
+                        class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm shadow-md shadow-emerald-200 transition flex items-center justify-center gap-2">
+                        <i class="fa-brands fa-whatsapp text-lg"></i>
+                        <span>Send Leave to Supervisor</span>
+                    </button>
+                    <button type="button" id="cancel-edit-leave-btn"
+                        class="hidden w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-xmark"></i>
+                        <span>Cancel Editing Leave</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: FILED LEAVES HISTORY & 10-DAY TRACKER -->
+        <div id="filed-leaves-view" class="hidden space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-xl font-extrabold text-slate-900 flex items-center gap-2.5">
+                        <span class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                            <i class="fa-solid fa-clipboard-list"></i>
+                        </span>
+                        <span>Filed Leaves</span>
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-1">All leaves you sent via WhatsApp are saved here. Leaves within 10 days trigger a reminder above.</p>
+                </div>
+                <button type="button" id="go-file-leave-btn" class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-bold text-white transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>File New Leave</span>
+                </button>
+            </div>
+
+            <div id="filed-leaves-list" class="space-y-3">
+                <!-- Populated dynamically via JS -->
+            </div>
+        </div>
+
+        <!-- VIEW 4: REST DAYS CONFIGURATION -->
+        <div id="rest-days-view" class="hidden space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-xl font-extrabold text-slate-900 flex items-center gap-2.5">
+                        <span class="w-9 h-9 rounded-xl bg-purple-600 text-white flex items-center justify-center shadow-sm">
+                            <i class="fa-solid fa-bed"></i>
+                        </span>
+                        <span>Rest Days Schedule</span>
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-1">Turn on the shifts that are your rest days. Rest day shifts are automatically disabled when filing leaves unless you turn them off here.</p>
+                </div>
+                <button type="button" id="reset-rest-days-btn" class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    <span>Clear All Rest Days</span>
+                </button>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between text-xs font-bold text-slate-600">
+                    <span>Day of the Week</span>
+                    <span>Toggle Rest Day Shifts</span>
+                </div>
+                <div id="rest-days-list" class="divide-y divide-slate-100">
+                    <!-- Populated dynamically via JS -->
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-5 mt-12">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-2">
+            <p>ShiftCommand &bull; Schedules are saved automatically in your browser.</p>
+            <p>Supports standard &amp; overnight cross-midnight shifts.</p>
+        </div>
+    </footer>
+
+    <!-- Application Logic -->
+    <script>
+        const STORAGE_KEY = 'shiftcommand_admins_v1';
+        const FILED_LEAVES_KEY = 'shiftcommand_filed_leaves_v1';
+        const REST_DAYS_KEY = 'shiftcommand_rest_days_v1';
+        const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const FULL_DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+        const SAMPLE_ADMINS = [
+            {
+                id: 'adm-1',
+                name: 'Maria Clara',
+                whatsapp: '+63 917 555 0101',
+                startTime: '06:00',
+                endTime: '14:00',
+                workDays: [1, 2, 3, 4, 5],
+                isSupervisor: true,
+                avatar: '',
+                helpLogs: []
+            },
+            {
+                id: 'adm-2',
+                name: 'Juan Dela Cruz',
+                whatsapp: '+63 918 555 0202',
+                startTime: '14:00',
+                endTime: '22:00',
+                workDays: [1, 2, 3, 4, 5, 6],
+                isSupervisor: false,
+                avatar: '',
+                helpLogs: []
+            },
+            {
+                id: 'adm-3',
+                name: 'Alex Rivera',
+                whatsapp: '+63 919 555 0303',
+                startTime: '22:00',
+                endTime: '06:00',
+                workDays: [0, 1, 2, 3, 4, 5, 6],
+                isSupervisor: false,
+                avatar: '',
+                helpLogs: []
+            }
+        ];
+
+        // State
+        let admins = [];
+        let filedLeaves = [];
+        let restDaysConfig = {};
+        let deleteConfirmId = null;
+        let currentAvatarDataUrl = '';
+        let activeLogsModalAdminId = null;
+        let activeSupportAdminId = null;
+        let activeCancelAdminId = null;
+        let leaveSlots = [];
+        let editingLeaveId = null;
+
+        // DOM Elements
+        const liveTimeEl = document.getElementById('live-time');
+        const liveDateEl = document.getElementById('live-date');
+        const activeGridEl = document.getElementById('active-admins-grid');
+        const noActiveStateEl = document.getElementById('no-active-state');
+        const rosterListEl = document.getElementById('roster-list');
+        const adminForm = document.getElementById('admin-form');
+        const formTitleEl = document.getElementById('form-title');
+        const submitBtnEl = document.getElementById('submit-btn');
+        const cancelEditBtn = document.getElementById('cancel-edit-btn');
+        const adminIdInput = document.getElementById('admin-id');
+        const adminNameInput = document.getElementById('admin-name');
+        const adminIsSupervisorInput = document.getElementById('admin-is-supervisor');
+        const adminWhatsappInput = document.getElementById('admin-whatsapp');
+        const shiftStartInput = document.getElementById('shift-start');
+        const shiftEndInput = document.getElementById('shift-end');
+        const overnightHintEl = document.getElementById('overnight-hint');
+        const dayCheckboxes = document.querySelectorAll('input[name="work-day"]');
+        const simToggle = document.getElementById('sim-toggle');
+        const simDatetime = document.getElementById('sim-datetime');
+
+        // Avatar DOM Elements
+        const avatarPreviewBox = document.getElementById('avatar-preview-box');
+        const adminAvatarInput = document.getElementById('admin-avatar-input');
+        const uploadAvatarBtn = document.getElementById('upload-avatar-btn');
+        const removeAvatarBtn = document.getElementById('remove-avatar-btn');
+
+        // Logs Modal DOM Elements
+        const logsModal = document.getElementById('logs-modal');
+        const modalAdminAvatar = document.getElementById('modal-admin-avatar');
+        const modalAdminName = document.getElementById('modal-admin-name');
+        const modalAdminSubtitle = document.getElementById('modal-admin-subtitle');
+        const modalLogsList = document.getElementById('modal-logs-list');
+        const clearAdminLogsBtn = document.getElementById('clear-admin-logs-btn');
+
+        // Support Message Modal DOM Elements
+        const supportModal = document.getElementById('support-modal');
+        const supportModalAvatar = document.getElementById('support-modal-avatar');
+        const supportModalAdminName = document.getElementById('support-modal-admin-name');
+        const supportStudentInput = document.getElementById('support-student');
+        const supportSessionIdInput = document.getElementById('support-session-id');
+        const supportReasonInput = document.getElementById('support-reason');
+        const supportMessagePreview = document.getElementById('support-message-preview');
+
+        // Short-Notice Class Cancellation Modal DOM Elements
+        const cancelClassModal = document.getElementById('cancel-class-modal');
+        const cancelModalAvatar = document.getElementById('cancel-modal-avatar');
+        const cancelModalAdminName = document.getElementById('cancel-modal-admin-name');
+        const cancelClassTimeInput = document.getElementById('cancel-class-time');
+        const addCancelTimeBtn = document.getElementById('add-cancel-time-btn');
+        const cancelSelectedTimesList = document.getElementById('cancel-selected-times-list');
+        const cancelClassReasonInput = document.getElementById('cancel-class-reason');
+        const cancelMessagePreview = document.getElementById('cancel-message-preview');
+        let cancelSelectedTimes = [];
+
+        /**
+         * Build formatted WhatsApp support message with Student, Session ID, and Reason
+         */
+        function buildSupportMessageText(admin, student = '', sessionId = '', reason = '') {
+            const name = admin && admin.name ? admin.name : 'Admin';
+            const greeting = getTimeOfDayGreeting(getCurrentReferenceTime());
+            return `Hi ${name} ${greeting} ☺️\nStudent: ${student}\nSession ID: ${sessionId}\nReason: ${reason}`;
+        }
+
+        function updateSupportPreview() {
+            const admin = admins.find(a => a.id === activeSupportAdminId);
+            if (!admin) return;
+            supportMessagePreview.textContent = buildSupportMessageText(
+                admin,
+                supportStudentInput.value.trim(),
+                supportSessionIdInput.value.trim(),
+                supportReasonInput.value.trim()
+            );
+        }
+
+        /**
+         * Open Support Message Builder Modal
+         */
+        window.openSupportModal = function(adminId) {
+            const admin = admins.find(a => a.id === adminId);
+            if (!admin) return;
+            activeSupportAdminId = adminId;
+            supportModalAvatar.innerHTML = renderAvatarHtml(admin, 'w-11 h-11 rounded-xl text-sm');
+            supportModalAdminName.textContent = admin.name;
+            supportStudentInput.value = '';
+            supportSessionIdInput.value = '';
+            supportReasonInput.value = '';
+            updateSupportPreview();
+            supportModal.classList.remove('hidden');
+            supportModal.classList.add('flex');
+            setTimeout(() => supportStudentInput.focus(), 50);
+        };
+
+        function closeSupportModal() {
+            activeSupportAdminId = null;
+            supportModal.classList.add('hidden');
+            supportModal.classList.remove('flex');
+        }
+
+        document.getElementById('close-support-modal').addEventListener('click', closeSupportModal);
+        document.getElementById('cancel-support-modal').addEventListener('click', closeSupportModal);
+        supportModal.addEventListener('click', (e) => {
+            if (e.target === supportModal) closeSupportModal();
+        });
+        supportStudentInput.addEventListener('input', updateSupportPreview);
+        supportSessionIdInput.addEventListener('input', updateSupportPreview);
+        supportReasonInput.addEventListener('input', updateSupportPreview);
+
+        document.getElementById('copy-support-msg-btn').addEventListener('click', () => {
+            copyTextToClipboard(supportMessagePreview.textContent, 'Support message copied!');
+        });
+
+        document.getElementById('send-support-whatsapp-btn').addEventListener('click', () => {
+            const admin = admins.find(a => a.id === activeSupportAdminId);
+            if (!admin) return;
+            const cleanPhone = sanitizeWhatsAppNumber(admin.whatsapp);
+            if (!cleanPhone) {
+                showToast('Admin does not have a valid WhatsApp number.', 'error');
+                return;
+            }
+            const msg = buildSupportMessageText(
+                admin,
+                supportStudentInput.value.trim(),
+                supportSessionIdInput.value.trim(),
+                supportReasonInput.value.trim()
+            );
+            const waUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`;
+            logAdminHelp(admin.id);
+            closeSupportModal();
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+            showToast(`Opened WhatsApp support for ${admin.name}!`, 'success');
+        });
+        const totalHelpsBadge = document.getElementById('total-helps-badge');
+        const topAdminInfo = document.getElementById('top-admin-info');
+        const topAdminCount = document.getElementById('top-admin-count');
+        const leastAdminInfo = document.getElementById('least-admin-info');
+        const leastAdminCount = document.getElementById('least-admin-count');
+        const helpAnalyticsChart = document.getElementById('help-analytics-chart');
+
+        // Navigation & Leave Filing DOM Elements
+        const tabDashboardBtn = document.getElementById('tab-dashboard-btn');
+        const tabLeaveBtn = document.getElementById('tab-leave-btn');
+        const tabFiledLeavesBtn = document.getElementById('tab-filed-leaves-btn');
+        const tabRestDaysBtn = document.getElementById('tab-rest-days-btn');
+        const dashboardViewEl = document.getElementById('dashboard-view');
+        const leaveViewEl = document.getElementById('leave-view');
+        const filedLeavesViewEl = document.getElementById('filed-leaves-view');
+        const restDaysViewEl = document.getElementById('rest-days-view');
+        const upcomingLeaveBanner = document.getElementById('upcoming-leave-banner');
+        const upcomingLeaveBannerText = document.getElementById('upcoming-leave-banner-text');
+        const filedLeavesListEl = document.getElementById('filed-leaves-list');
+        const restDaysListEl = document.getElementById('rest-days-list');
+        const leaveSupervisorSelect = document.getElementById('leave-supervisor-select');
+        const noSupervisorHint = document.getElementById('no-supervisor-hint');
+        const leaveSlotsContainer = document.getElementById('leave-slots-container');
+        const leaveReasonInput = document.getElementById('leave-reason');
+        const leaveMessagePreview = document.getElementById('leave-message-preview');
+        const selectedSupervisorCard = document.getElementById('selected-supervisor-card');
+        const leavePenaltyWarning = document.getElementById('leave-penalty-warning');
+        const leavePenaltyWarningText = document.getElementById('leave-penalty-warning-text');
+
+        /**
+         * Populate 30-minute rounded time options (00:00, 00:30, ..., 23:30)
+         */
+        function populateCancelTimeOptions() {
+            if (!cancelClassTimeInput) return;
+            const opts = [];
+            for (let h = 0; h < 24; h++) {
+                for (let m = 0; m < 60; m += 30) {
+                    const val = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+                    opts.push(`<option value="${val}">${formatTime12Hour(val)}</option>`);
+                }
+            }
+            cancelClassTimeInput.innerHTML = opts.join('');
+        }
+
+        function renderCancelSelectedTimes() {
+            if (!cancelSelectedTimesList) return;
+            if (cancelSelectedTimes.length === 0) {
+                cancelSelectedTimesList.innerHTML = '';
+                return;
+            }
+            cancelSelectedTimesList.innerHTML = cancelSelectedTimes.map(t => `
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 text-xs font-bold">
+                    <span>${formatTime12Hour(t)}</span>
+                    <button type="button" onclick="removeCancelTime('${t}')" class="hover:text-rose-950 transition" aria-label="Remove time">
+                        <i class="fa-solid fa-xmark text-[10px]"></i>
+                    </button>
+                </span>
+            `).join('');
+        }
+
+        window.removeCancelTime = function(timeVal) {
+            cancelSelectedTimes = cancelSelectedTimes.filter(t => t !== timeVal);
+            renderCancelSelectedTimes();
+            updateCancelClassPreview();
+        };
+
+        /**
+         * Build formatted short-notice class cancellation message
+         */
+        function buildCancelClassMessageText(admin, timesArr = [], reason = '') {
+            const adminName = admin && admin.name ? admin.name : 'Admin';
+            const list = Array.isArray(timesArr) ? timesArr : (timesArr ? [timesArr] : []);
+            const formattedTime = list.length > 0
+                ? list.map(t => formatTime12Hour(t)).join(', ')
+                : '[Time]';
+            const reasonText = reason || '[Reason]';
+            return `Hello po ${adminName} Pa cancel ko lang po yung class ko po ng ${formattedTime} kasi po ${reasonText} I am really sorry po thank you for understanding po`;
+        }
+
+        /**
+         * Open Short-Notice Class Cancellation Modal
+         */
+        window.openCancelClassModal = function(adminId) {
+            const admin = admins.find(a => a.id === adminId);
+            if (!admin) return;
+            activeCancelAdminId = adminId;
+            cancelModalAvatar.innerHTML = renderAvatarHtml(admin, 'w-11 h-11 rounded-xl text-sm');
+            cancelModalAdminName.textContent = admin.name;
+            populateCancelTimeOptions();
+            const now = getCurrentReferenceTime();
+            let roundedH = now.getHours();
+            let roundedM = now.getMinutes() < 30 ? 0 : 30;
+            const roundedVal = `${String(roundedH).padStart(2, '0')}:${String(roundedM).padStart(2, '0')}`;
+            cancelClassTimeInput.value = roundedVal;
+            cancelSelectedTimes = [roundedVal];
+            renderCancelSelectedTimes();
+            cancelClassReasonInput.value = '';
+            updateCancelClassPreview();
+            cancelClassModal.classList.remove('hidden');
+            cancelClassModal.classList.add('flex');
+            setTimeout(() => cancelClassReasonInput.focus(), 50);
+        };
+
+        function closeCancelClassModal() {
+            activeCancelAdminId = null;
+            cancelClassModal.classList.add('hidden');
+            cancelClassModal.classList.remove('flex');
+        }
+
+        function updateCancelClassPreview() {
+            const admin = admins.find(a => a.id === activeCancelAdminId);
+            if (!admin) return;
+            const activeTimes = cancelSelectedTimes.length > 0
+                ? cancelSelectedTimes
+                : (cancelClassTimeInput.value ? [cancelClassTimeInput.value] : []);
+            cancelMessagePreview.textContent = buildCancelClassMessageText(
+                admin,
+                activeTimes,
+                cancelClassReasonInput.value.trim()
+            );
+        }
+
+        addCancelTimeBtn.addEventListener('click', () => {
+            const val = cancelClassTimeInput.value;
+            if (!val) return;
+            if (!cancelSelectedTimes.includes(val)) {
+                cancelSelectedTimes.push(val);
+                cancelSelectedTimes.sort();
+                renderCancelSelectedTimes();
+                updateCancelClassPreview();
+            } else {
+                showToast(`${formatTime12Hour(val)} is already added.`, 'info');
+            }
+        });
+
+        document.getElementById('close-cancel-modal').addEventListener('click', closeCancelClassModal);
+        document.getElementById('cancel-cancel-modal').addEventListener('click', closeCancelClassModal);
+        cancelClassModal.addEventListener('click', (e) => {
+            if (e.target === cancelClassModal) closeCancelClassModal();
+        });
+        cancelClassTimeInput.addEventListener('change', () => {
+            if (cancelSelectedTimes.length <= 1 && cancelClassTimeInput.value) {
+                cancelSelectedTimes = [cancelClassTimeInput.value];
+                renderCancelSelectedTimes();
+            }
+            updateCancelClassPreview();
+        });
+        cancelClassReasonInput.addEventListener('input', updateCancelClassPreview);
+
+        document.getElementById('copy-cancel-msg-btn').addEventListener('click', () => {
+            copyTextToClipboard(cancelMessagePreview.textContent, 'Cancellation message copied!');
+        });
+
+        document.getElementById('send-cancel-whatsapp-btn').addEventListener('click', () => {
+            const admin = admins.find(a => a.id === activeCancelAdminId);
+            if (!admin) return;
+            const cleanPhone = sanitizeWhatsAppNumber(admin.whatsapp);
+            if (!cleanPhone) {
+                showToast('Admin does not have a valid WhatsApp number.', 'error');
+                return;
+            }
+            const activeTimes = cancelSelectedTimes.length > 0
+                ? cancelSelectedTimes
+                : (cancelClassTimeInput.value ? [cancelClassTimeInput.value] : []);
+            const msg = buildCancelClassMessageText(
+                admin,
+                activeTimes,
+                cancelClassReasonInput.value.trim()
+            );
+            const waUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`;
+            logAdminHelp(admin.id);
+            closeCancelClassModal();
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+            showToast(`Opened WhatsApp cancellation for ${admin.name}!`, 'success');
+        });
+
+        /**
+         * Switch between the 4 main views
+         */
+        function switchView(viewName) {
+            const views = {
+                dashboard: { el: dashboardViewEl, btn: tabDashboardBtn },
+                leave: { el: leaveViewEl, btn: tabLeaveBtn },
+                'filed-leaves': { el: filedLeavesViewEl, btn: tabFiledLeavesBtn },
+                'rest-days': { el: restDaysViewEl, btn: tabRestDaysBtn }
+            };
+
+            Object.entries(views).forEach(([key, { el, btn }]) => {
+                if (!el || !btn) return;
+                if (key === viewName) {
+                    el.classList.remove('hidden');
+                    btn.classList.add('bg-white', 'text-indigo-600', 'shadow-xs');
+                    btn.classList.remove('text-slate-600', 'hover:text-slate-900');
+                } else {
+                    el.classList.add('hidden');
+                    btn.classList.remove('bg-white', 'text-indigo-600', 'shadow-xs');
+                    btn.classList.add('text-slate-600', 'hover:text-slate-900');
+                }
+            });
+
+            if (viewName === 'leave') renderLeaveView();
+            else if (viewName === 'filed-leaves') renderFiledLeavesView();
+            else if (viewName === 'rest-days') renderRestDaysView();
+            else updateDashboard();
+        }
+
+        tabDashboardBtn.addEventListener('click', () => switchView('dashboard'));
+        tabLeaveBtn.addEventListener('click', () => switchView('leave'));
+        tabFiledLeavesBtn.addEventListener('click', () => switchView('filed-leaves'));
+        tabRestDaysBtn.addEventListener('click', () => switchView('rest-days'));
+        document.getElementById('back-to-monitor-btn').addEventListener('click', () => switchView('dashboard'));
+        document.getElementById('view-upcoming-leaves-btn').addEventListener('click', () => switchView('filed-leaves'));
+        document.getElementById('go-file-leave-btn').addEventListener('click', () => switchView('leave'));
+
+        /**
+         * Persist admins, filed leaves, and rest days to localStorage
+         */
+        function saveAdmins() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(admins));
+            } catch (e) {
+                showToast('Could not save admins to local storage.', 'error');
+            }
+        }
+
+        function saveFiledLeaves() {
+            try {
+                localStorage.setItem(FILED_LEAVES_KEY, JSON.stringify(filedLeaves));
+            } catch (e) {
+                showToast('Could not save filed leaves to local storage.', 'error');
+            }
+        }
+
+        function saveRestDays() {
+            try {
+                localStorage.setItem(REST_DAYS_KEY, JSON.stringify(restDaysConfig));
+            } catch (e) {
+                showToast('Could not save rest days to local storage.', 'error');
+            }
+        }
+
+        /**
+         * Get rest day status ({ shift1, shift2 }) for a YYYY-MM-DD date string
+         */
+        function getRestStatusForDate(dateStr) {
+            if (!dateStr) return { shift1: false, shift2: false };
+            const parts = String(dateStr).split('-').map(Number);
+            if (parts.length !== 3) return { shift1: false, shift2: false };
+            const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+            if (isNaN(dt.getTime())) return { shift1: false, shift2: false };
+            const dayIdx = dt.getDay();
+            return restDaysConfig[dayIdx] || { shift1: false, shift2: false };
+        }
+
+        /**
+         * Format YYYY-MM-DD into "Month Day, Year" e.g. "December 20, 2026"
+         */
+        function formatLeaveDateOnly(dateStr) {
+            if (!dateStr) return '[Select Date]';
+            const parts = String(dateStr).split('-').map(Number);
+            if (parts.length !== 3) return dateStr;
+            const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+            if (isNaN(dt.getTime())) return dateStr;
+
+            const monthName = dt.toLocaleDateString('en-US', { month: 'long' });
+            const dayNum = dt.getDate();
+            const yearNum = dt.getFullYear();
+            return `${monthName} ${dayNum}, ${yearNum}`;
+        }
+
+        /**
+         * Build formatted WhatsApp leave message (exact fixed phrasing + date with year)
+         */
+        function buildLeaveMessageText() {
+            const selectedSupId = leaveSupervisorSelect.value;
+            const supervisor = admins.find(a => a.id === selectedSupId && a.isSupervisor);
+            const supName = supervisor ? supervisor.name : '[Supervisor Name]';
+            const greeting = getTimeOfDayGreeting(getCurrentReferenceTime());
+
+            const dateBlocks = leaveSlots.map(slot => {
+                const restStatus = getRestStatusForDate(slot.date);
+                const dateLine = formatLeaveDateOnly(slot.date);
+                const selectedTimes = [];
+                if (slot.shift1 && !restStatus.shift1) selectedTimes.push('12:00 am - 4:30 am');
+                if (slot.shift2 && !restStatus.shift2) selectedTimes.push('8:00 pm - 10:00 pm');
+                const timeText = selectedTimes.length > 0 ? selectedTimes.join(', ') : '[Select Shift]';
+                return `${dateLine}\n- Time: ${timeText}`;
+            }).join('\n\n');
+
+            const reasonText = leaveReasonInput.value.trim();
+
+            return `Hello po, ${supName} ${greeting}! I would like to file leaves po. These dates and times will be affected, Thank you so much po\n\n${dateBlocks}\n\nReason: ${reasonText}`;
+        }
+
+        /**
+         * Send Leave via WhatsApp and save (or update) in Filed Leaves history
+         */
+        document.getElementById('send-leave-whatsapp-btn').addEventListener('click', () => {
+            const selectedSupId = leaveSupervisorSelect.value;
+            const supervisor = admins.find(a => a.id === selectedSupId && a.isSupervisor);
+
+            if (!supervisor) {
+                showToast('Please select a Supervisor first.', 'error');
+                return;
+            }
+
+            const cleanPhone = sanitizeWhatsAppNumber(supervisor.whatsapp);
+            if (!cleanPhone) {
+                showToast('Selected Supervisor does not have a valid WhatsApp number.', 'error');
+                return;
+            }
+
+            const messageText = buildLeaveMessageText();
+            const waUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(messageText)}`;
+
+            const recordData = {
+                supervisorId: supervisor.id,
+                supervisorName: supervisor.name,
+                reason: leaveReasonInput.value.trim(),
+                dates: leaveSlots.map(s => ({
+                    date: s.date,
+                    shift1: Boolean(s.shift1),
+                    shift2: Boolean(s.shift2)
+                })),
+                message: messageText,
+                filedAt: new Date().toISOString()
+            };
+
+            if (editingLeaveId) {
+                const idx = filedLeaves.findIndex(r => r.id === editingLeaveId);
+                if (idx !== -1) {
+                    filedLeaves[idx] = { ...filedLeaves[idx], ...recordData, updatedAt: new Date().toISOString() };
+                }
+                editingLeaveId = null;
+                document.getElementById('cancel-edit-leave-btn').classList.add('hidden');
+                document.getElementById('send-leave-whatsapp-btn').innerHTML = `<i class="fa-brands fa-whatsapp text-lg"></i><span>Send Leave to Supervisor</span>`;
+                showToast(`Updated leave & opened WhatsApp for ${supervisor.name}.`, 'success');
+            } else {
+                filedLeaves.unshift({ id: 'leave-' + Date.now(), ...recordData });
+                showToast(`Leave logged & opened WhatsApp for ${supervisor.name}.`, 'success');
+            }
+
+            saveFiledLeaves();
+            updateUpcomingLeaveBanner();
+            if (!filedLeavesViewEl.classList.contains('hidden')) {
+                renderFiledLeavesView();
+            }
+
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+        });
+
+        document.getElementById('cancel-edit-leave-btn').addEventListener('click', () => {
+            editingLeaveId = null;
+            document.getElementById('cancel-edit-leave-btn').classList.add('hidden');
+            document.getElementById('send-leave-whatsapp-btn').innerHTML = `<i class="fa-brands fa-whatsapp text-lg"></i><span>Send Leave to Supervisor</span>`;
+            leaveReasonInput.value = '';
+            const todayStr = new Date().toISOString().slice(0, 10);
+            leaveSlots = [{ id: 'slot-' + Date.now(), date: todayStr, shift1: false, shift2: false }];
+            renderLeaveSlots();
+            showToast('Cancelled editing leave.', 'info');
+        });
+
+        /**
+         * Load an existing filed leave into the File Leave builder for editing
+         */
+        window.editFiledLeave = function(id) {
+            const rec = filedLeaves.find(r => r.id === id);
+            if (!rec) return;
+
+            editingLeaveId = rec.id;
+            switchView('leave');
+
+            if (rec.supervisorId && admins.some(a => a.id === rec.supervisorId && a.isSupervisor)) {
+                leaveSupervisorSelect.value = rec.supervisorId;
+            }
+            leaveReasonInput.value = rec.reason || '';
+            leaveSlots = Array.isArray(rec.dates) && rec.dates.length > 0
+                ? rec.dates.map((d, i) => ({
+                    id: 'slot-' + Date.now() + '-' + i,
+                    date: d.date,
+                    shift1: Boolean(d.shift1),
+                    shift2: Boolean(d.shift2)
+                }))
+                : [{ id: 'slot-' + Date.now(), date: new Date().toISOString().slice(0, 10), shift1: false, shift2: false }];
+
+            document.getElementById('cancel-edit-leave-btn').classList.remove('hidden');
+            document.getElementById('send-leave-whatsapp-btn').innerHTML = `<i class="fa-solid fa-floppy-disk"></i><span>Update &amp; Send Leave</span>`;
+            renderLeaveSlots();
+            showToast(`Editing leave sent to ${rec.supervisorName}.`, 'info');
+        };
+
+        /**
+         * Display a temporary toast notification
+         */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const styles = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                info: 'fa-circle-info'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl text-xs font-bold shadow-lg transition-all duration-300 ${styles[type] || styles.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm"></i><span>${escapeHTML(message)}</span>`;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2800);
+        }
+
+        /**
+         * Escape HTML special characters to prevent XSS
+         */
+        function escapeHTML(str = '') {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        /**
+         * Copy text helper using execCommand fallback for iFrame compatibility
+         */
+        function copyTextToClipboard(text, successMessage = 'Copied to clipboard!') {
+            try {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.setAttribute('readonly', '');
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showToast(successMessage, 'success');
+            } catch (e) {
+                showToast('Could not copy text.', 'error');
+            }
+        }
+
+        window.copyPhone = function(phone) {
+            copyTextToClipboard(phone, `Copied ${phone}`);
+        };
+
+        /**
+         * Extract 2-letter initials from an admin's name
+         */
+        function getInitials(name = '') {
+            const parts = name.trim().split(/\s+/).filter(Boolean);
+            if (parts.length === 0) return 'AD';
+            if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+            return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+        }
+
+        /**
+         * Render avatar HTML (uploaded photo or initials badge)
+         */
+        function renderAvatarHtml(admin, sizeClasses = 'w-12 h-12 rounded-2xl text-base') {
+            if (admin && admin.avatar) {
+                return `<img src="${admin.avatar}" alt="${escapeHTML(admin.name)}" class="${sizeClasses} object-cover border border-slate-200 shadow-xs shrink-0">`;
+            }
+            const initials = getInitials(admin ? admin.name : 'AD');
+            return `<div class="${sizeClasses} bg-gradient-to-br from-indigo-500 to-purple-600 text-white font-extrabold flex items-center justify-center shadow-xs shrink-0 select-none">${initials}</div>`;
+        }
+
+        /**
+         * Update avatar preview box in the admin form
+         */
+        function updateAvatarPreview(dataUrl) {
+            currentAvatarDataUrl = dataUrl || '';
+            if (currentAvatarDataUrl) {
+                avatarPreviewBox.innerHTML = `<img src="${currentAvatarDataUrl}" alt="Preview" class="w-full h-full object-cover">`;
+                removeAvatarBtn.classList.remove('hidden');
+            } else {
+                avatarPreviewBox.innerHTML = `<i class="fa-solid fa-user text-xl"></i>`;
+                removeAvatarBtn.classList.add('hidden');
+            }
+        }
+
+        uploadAvatarBtn.addEventListener('click', () => adminAvatarInput.click());
+
+        removeAvatarBtn.addEventListener('click', () => {
+            adminAvatarInput.value = '';
+            updateAvatarPreview('');
+        });
+
+        adminAvatarInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        const maxSize = 240;
+                        let width = img.width;
+                        let height = img.height;
+
+                        if (width > height) {
+                            if (width > maxSize) {
+                                height = Math.round((height * maxSize) / width);
+                                width = maxSize;
+                            }
+                        } else {
+                            if (height > maxSize) {
+                                width = Math.round((width * maxSize) / height);
+                                height = maxSize;
+                            }
+                        }
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        const resizedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+                        updateAvatarPreview(resizedDataUrl);
+                    } catch (err) {
+                        updateAvatarPreview(event.target.result);
+                    }
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        /**
+         * Normalize phone number for WhatsApp URLs
+         */
+        function sanitizeWhatsAppNumber(rawNumber = '') {
+            let digits = String(rawNumber).replace(/\D/g, '');
+            if (digits.startsWith('09') && digits.length === 11) {
+                digits = '63' + digits.slice(1);
+            }
+            return digits;
+        }
+
+        /**
+         * Convert HH:MM to minutes since midnight
+         */
+        function timeToMinutes(hhmm = '00:00') {
+            const [h, m] = hhmm.split(':').map(Number);
+            return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+        }
+
+        /**
+         * Format HH:MM (24h) into 12-hour format with AM/PM
+         */
+        function formatTime12Hour(hhmm = '00:00') {
+            const [h, m] = hhmm.split(':').map(Number);
+            if (!Number.isFinite(h) || !Number.isFinite(m)) return hhmm;
+            const period = h >= 12 ? 'PM' : 'AM';
+            const hour12 = h % 12 === 0 ? 12 : h % 12;
+            const mins = String(m).padStart(2, '0');
+            return `${hour12}:${mins} ${period}`;
+        }
+
+        /**
+         * Format YYYY-MM-DD into "Month Day (Weekday)" e.g. "December 21 (Monday)"
+         */
+        function formatLeaveDateLabel(dateStr) {
+            if (!dateStr) return '[Select Date]';
+            const parts = dateStr.split('-').map(Number);
+            if (parts.length !== 3) return dateStr;
+            const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+            if (isNaN(dt.getTime())) return dateStr;
+
+            const monthName = dt.toLocaleDateString('en-US', { month: 'long' });
+            const dayNum = dt.getDate();
+            const weekdayName = dt.toLocaleDateString('en-US', { weekday: 'long' });
+            return `${monthName} ${dayNum} (${weekdayName})`;
+        }
+
+        /**
+         * Format ISO or date string into readable local date & 12-hour time
+         */
+        function formatFriendlyTimestamp(ts) {
+            const dt = new Date(ts);
+            if (isNaN(dt.getTime())) return String(ts || 'Unknown time');
+            return dt.toLocaleString('en-US', {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: true
+            });
+        }
+
+        /**
+         * Return current Date or simulated Date when Test Time is enabled
+         */
+        function getCurrentReferenceTime() {
+            if (simToggle && simToggle.checked && simDatetime && simDatetime.value) {
+                const parsed = new Date(simDatetime.value);
+                if (!isNaN(parsed.getTime())) {
+                    return parsed;
+                }
+            }
+            return new Date();
+        }
+
+        /**
+         * Determine time-of-day greeting based on hour of day
+         */
+        function getTimeOfDayGreeting(dateObj = new Date()) {
+            const hour = dateObj.getHours();
+            if (hour < 12) return 'Good Morning';
+            if (hour < 18) return 'Good Afternoon';
+            return 'Good Evening';
+        }
+
+        /**
+         * Build a direct WhatsApp chat URL with a default greeting message
+         */
+        function buildWhatsAppUrl(admin, refDate = new Date()) {
+            const cleanPhone = sanitizeWhatsAppNumber(admin && admin.whatsapp ? admin.whatsapp : '');
+            const greeting = getTimeOfDayGreeting(refDate);
+            const name = admin && admin.name ? admin.name : 'Admin';
+            const message = `Hi ${name} ${greeting} ☺️\nStudent: \nSession ID: \nReason: `;
+            return `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(message)}`;
+        }
+
+        /**
+         * Determine if an admin is currently on shift at the given reference Date
+         */
+        function isAdminOnShift(admin, refDate = new Date()) {
+            if (!admin || !Array.isArray(admin.workDays) || admin.workDays.length === 0) {
+                return false;
+            }
+            const currentDay = refDate.getDay();
+            const prevDay = (currentDay + 6) % 7;
+            const currentMinutes = refDate.getHours() * 60 + refDate.getMinutes();
+            const startMin = timeToMinutes(admin.startTime);
+            const endMin = timeToMinutes(admin.endTime);
+
+            if (startMin === endMin) {
+                return admin.workDays.includes(currentDay);
+            }
+
+            if (startMin < endMin) {
+                return admin.workDays.includes(currentDay) && currentMinutes >= startMin && currentMinutes < endMin;
+            }
+
+            // Overnight shift (crosses midnight)
+            const inEveningPart = admin.workDays.includes(currentDay) && currentMinutes >= startMin;
+            const inMorningPart = admin.workDays.includes(prevDay) && currentMinutes < endMin;
+            return inEveningPart || inMorningPart;
+        }
+
+        /**
+         * Calculate remaining time and progress percentage for an active admin's shift
+         */
+        function getShiftCountdownInfo(admin, refDate = new Date()) {
+            const startMin = timeToMinutes(admin.startTime);
+            const endMin = timeToMinutes(admin.endTime);
+            const nowSeconds = (refDate.getHours() * 3600) + (refDate.getMinutes() * 60) + refDate.getSeconds();
+            const startSeconds = startMin * 60;
+            let endSeconds = endMin * 60;
+
+            let totalSeconds = 0;
+            let elapsedSeconds = 0;
+
+            if (startMin === endMin) {
+                totalSeconds = 24 * 3600;
+                elapsedSeconds = ((nowSeconds - startSeconds) + totalSeconds) % totalSeconds;
+            } else if (startMin < endMin) {
+                totalSeconds = endSeconds - startSeconds;
+                elapsedSeconds = nowSeconds - startSeconds;
+            } else {
+                // Overnight shift (crosses midnight)
+                totalSeconds = (24 * 3600 - startSeconds) + endSeconds;
+                if (nowSeconds >= startSeconds) {
+                    elapsedSeconds = nowSeconds - startSeconds;
+                } else {
+                    elapsedSeconds = (24 * 3600 - startSeconds) + nowSeconds;
+                }
+            }
+
+            const remainingSeconds = Math.max(0, totalSeconds - elapsedSeconds);
+            const hrs = Math.floor(remainingSeconds / 3600);
+            const mins = Math.floor((remainingSeconds % 3600) / 60);
+            const secs = remainingSeconds % 60;
+            const progressPct = totalSeconds > 0
+                ? Math.min(100, Math.max(0, (elapsedSeconds / totalSeconds) * 100))
+                : 0;
+
+            const pad = (n) => String(n).padStart(2, '0');
+            return {
+                remainingLabel: `${hrs}h ${pad(mins)}m ${pad(secs)}s left`,
+                progressPct
+            };
+        }
+
+        /**
+         * Log a help request when clicking Chat on WhatsApp
+         */
+        window.logAdminHelp = function(adminId) {
+            const admin = admins.find(a => a.id === adminId);
+            if (!admin) return;
+            if (!Array.isArray(admin.helpLogs)) {
+                admin.helpLogs = [];
+            }
+            const nowIso = new Date().toISOString();
+            admin.helpLogs.unshift({
+                id: 'log-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                timestamp: nowIso,
+                formatted: formatFriendlyTimestamp(nowIso)
+            });
+            saveAdmins();
+            updateDashboard();
+        };
+
+        /**
+         * Open help request log modal for a specific admin
+         */
+        window.openAdminLogsModal = function(adminId) {
+            const admin = admins.find(a => a.id === adminId);
+            if (!admin) return;
+
+            activeLogsModalAdminId = adminId;
+            modalAdminAvatar.innerHTML = renderAvatarHtml(admin, 'w-11 h-11 rounded-xl text-sm');
+            modalAdminName.textContent = admin.name;
+            const logs = Array.isArray(admin.helpLogs) ? admin.helpLogs : [];
+            modalAdminSubtitle.textContent = `${logs.length} Help Request${logs.length === 1 ? '' : 's'} Logged`;
+
+            if (logs.length === 0) {
+                modalLogsList.innerHTML = `
+                    <div class="text-center py-8 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
+                        No help requests recorded for ${escapeHTML(admin.name)} yet.
+                    </div>
+                `;
+            } else {
+                modalLogsList.innerHTML = logs.map((entry, index) => {
+                    const rawTs = typeof entry === 'string' ? entry : (entry.timestamp || entry.formatted);
+                    const label = (typeof entry === 'object' && entry.formatted)
+                        ? entry.formatted
+                        : formatFriendlyTimestamp(rawTs);
+                    return `
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3 text-xs">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 font-extrabold flex items-center justify-center text-[11px] shrink-0">
+                                    #${logs.length - index}
+                                </span>
+                                <span class="font-semibold text-slate-800 truncate">${escapeHTML(label)}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            logsModal.classList.remove('hidden');
+            logsModal.classList.add('flex');
+        };
+
+        function closeAdminLogsModal() {
+            activeLogsModalAdminId = null;
+            logsModal.classList.add('hidden');
+            logsModal.classList.remove('flex');
+        }
+
+        document.getElementById('close-logs-modal').addEventListener('click', closeAdminLogsModal);
+        document.getElementById('done-logs-modal').addEventListener('click', closeAdminLogsModal);
+        logsModal.addEventListener('click', (e) => {
+            if (e.target === logsModal) closeAdminLogsModal();
+        });
+
+        clearAdminLogsBtn.addEventListener('click', () => {
+            if (!activeLogsModalAdminId) return;
+            const admin = admins.find(a => a.id === activeLogsModalAdminId);
+            if (!admin) return;
+            admin.helpLogs = [];
+            saveAdmins();
+            updateDashboard();
+            openAdminLogsModal(activeLogsModalAdminId);
+            showToast(`Cleared help logs for ${admin.name}.`, 'info');
+        });
+
+        /**
+         * Update Live Preview and Supervisor Card in File Leave view
+         */
+        function updateLeavePreview() {
+            const selectedSupId = leaveSupervisorSelect.value;
+            const supervisor = admins.find(a => a.id === selectedSupId && a.isSupervisor);
+
+            if (supervisor) {
+                selectedSupervisorCard.innerHTML = `
+                    ${renderAvatarHtml(supervisor, 'w-11 h-11 rounded-xl text-sm')}
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHTML(supervisor.name)}</span>
+                            <span class="px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-900 text-[9px] font-extrabold uppercase">Supervisor</span>
+                        </div>
+                        <p class="text-[11px] font-medium text-slate-600 mt-0.5">
+                            <i class="fa-brands fa-whatsapp text-emerald-600 mr-1"></i>${escapeHTML(supervisor.whatsapp)}
+                        </p>
+                    </div>
+                `;
+            } else {
+                selectedSupervisorCard.innerHTML = `
+                    <div class="text-xs text-amber-800 font-semibold">
+                        <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+                        Please select or configure a Supervisor first.
+                    </div>
+                `;
+            }
+
+            leaveMessagePreview.textContent = buildLeaveMessageText();
+
+            // Check if any selected leave date is less than 7 days from today (UI warning only)
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const shortNoticeDates = [];
+
+            leaveSlots.forEach(slot => {
+                if (!slot.date) return;
+                const parts = slot.date.split('-').map(Number);
+                if (parts.length !== 3) return;
+                const leaveDate = new Date(parts[0], parts[1] - 1, parts[2]);
+                leaveDate.setHours(0, 0, 0, 0);
+                const diffDays = Math.ceil((leaveDate - today) / (1000 * 60 * 60 * 24));
+                if (diffDays < 7) {
+                    shortNoticeDates.push({
+                        label: formatLeaveDateOnly(slot.date),
+                        diffDays
+                    });
+                }
+            });
+
+            if (shortNoticeDates.length > 0) {
+                const earliest = shortNoticeDates.sort((a, b) => a.diffDays - b.diffDays)[0];
+                const dayNote = earliest.diffDays < 0
+                    ? 'in the past'
+                    : earliest.diffDays === 0
+                        ? 'today'
+                        : earliest.diffDays === 1
+                            ? '1 day away'
+                            : `${earliest.diffDays} days away`;
+                leavePenaltyWarningText.textContent = `${earliest.label} is ${dayNote} (less than 7 days' notice). Penalty will be applied / may apply.`;
+                leavePenaltyWarning.classList.remove('hidden');
+            } else {
+                leavePenaltyWarning.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Show a visual hint when shift start and end times cross midnight
+         */
+        function checkOvernightShiftHint() {
+            const startMin = timeToMinutes(shiftStartInput.value);
+            const endMin = timeToMinutes(shiftEndInput.value);
+            if (overnightHintEl) {
+                if (startMin > endMin) {
+                    overnightHintEl.classList.remove('hidden');
+                } else {
+                    overnightHintEl.classList.add('hidden');
+                }
+            }
+        }
+
+        /**
+         * Reset the Add/Edit Admin form back to create mode
+         */
+        function resetForm() {
+            adminIdInput.value = '';
+            adminNameInput.value = '';
+            adminIsSupervisorInput.checked = false;
+            adminWhatsappInput.value = '';
+            shiftStartInput.value = '08:00';
+            shiftEndInput.value = '17:00';
+            dayCheckboxes.forEach(cb => {
+                const dayNum = parseInt(cb.value, 10);
+                cb.checked = dayNum >= 1 && dayNum <= 5;
+            });
+            updateAvatarPreview('');
+            formTitleEl.innerHTML = `<i class="fa-solid fa-user-plus text-indigo-600"></i><span>Add Admin Schedule</span>`;
+            submitBtnEl.innerHTML = `<i class="fa-solid fa-check"></i><span>Save Admin Schedule</span>`;
+            cancelEditBtn.classList.add('hidden');
+            deleteConfirmId = null;
+            checkOvernightShiftHint();
+        }
+
+        cancelEditBtn.addEventListener('click', resetForm);
+
+        /**
+         * Populate the form to edit an existing admin
+         */
+        window.editAdmin = function(id) {
+            const admin = admins.find(a => a.id === id);
+            if (!admin) return;
+
+            switchView('dashboard');
+            adminIdInput.value = admin.id;
+            adminNameInput.value = admin.name;
+            adminIsSupervisorInput.checked = Boolean(admin.isSupervisor);
+            adminWhatsappInput.value = admin.whatsapp;
+            shiftStartInput.value = admin.startTime;
+            shiftEndInput.value = admin.endTime;
+            dayCheckboxes.forEach(cb => {
+                const dayNum = parseInt(cb.value, 10);
+                cb.checked = Array.isArray(admin.workDays) && admin.workDays.includes(dayNum);
+            });
+            updateAvatarPreview(admin.avatar || '');
+            formTitleEl.innerHTML = `<i class="fa-solid fa-user-pen text-indigo-600"></i><span>Edit Admin Schedule</span>`;
+            submitBtnEl.innerHTML = `<i class="fa-solid fa-floppy-disk"></i><span>Update Schedule</span>`;
+            cancelEditBtn.classList.remove('hidden');
+            checkOvernightShiftHint();
+            adminForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+
+        /**
+         * Two-step delete confirmation for roster items
+         */
+        window.handleDeleteClick = function(id) {
+            if (deleteConfirmId === id) {
+                admins = admins.filter(a => a.id !== id);
+                deleteConfirmId = null;
+                saveAdmins();
+                updateDashboard();
+                showToast('Removed admin from schedule.', 'info');
+            } else {
+                deleteConfirmId = id;
+                renderRosterList();
+                setTimeout(() => {
+                    if (deleteConfirmId === id) {
+                        deleteConfirmId = null;
+                        renderRosterList();
+                    }
+                }, 3500);
+            }
+        };
+
+        /**
+         * Open File Leave view pre-selected to a specific Supervisor
+         */
+        window.openLeaveForSupervisor = function(supervisorId) {
+            switchView('leave');
+            if (supervisorId) {
+                leaveSupervisorSelect.value = supervisorId;
+                updateLeavePreview();
+            }
+        };
+
+        /**
+         * Render Currently On Duty admins and Supervisors
+         */
+        function renderActiveAdmins(refDate) {
+            const activeAdmins = admins.filter(a => isAdminOnShift(a, refDate));
+            const supervisors = admins.filter(a => a.isSupervisor);
+
+            // Combine active admins and supervisors without duplicates
+            const displayedMap = new Map();
+            activeAdmins.forEach(a => displayedMap.set(a.id, { admin: a, onShift: true }));
+            supervisors.forEach(sup => {
+                if (displayedMap.has(sup.id)) {
+                    displayedMap.get(sup.id).onShift = true;
+                } else {
+                    displayedMap.set(sup.id, { admin: sup, onShift: false });
+                }
+            });
+
+            const displayedEntries = Array.from(displayedMap.values());
+
+            if (displayedEntries.length === 0) {
+                activeGridEl.innerHTML = '';
+                noActiveStateEl.classList.remove('hidden');
+                return;
+            }
+
+            noActiveStateEl.classList.add('hidden');
+            activeGridEl.innerHTML = displayedEntries.map(({ admin, onShift }) => {
+                const logsCount = Array.isArray(admin.helpLogs) ? admin.helpLogs.length : 0;
+                const waUrl = buildWhatsAppUrl(admin, refDate);
+                const shiftLabel = `${formatTime12Hour(admin.startTime)} - ${formatTime12Hour(admin.endTime)}`;
+                const countdownHtml = onShift
+                    ? (() => {
+                        const info = getShiftCountdownInfo(admin, refDate);
+                        return `
+                            <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl px-3 py-2 space-y-1.5">
+                                <div class="flex items-center justify-between text-[11px] font-bold">
+                                    <span class="text-emerald-800 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-hourglass-half text-emerald-600"></i>
+                                        <span>Shift Countdown</span>
+                                    </span>
+                                    <span class="text-emerald-700 tabular-nums">${info.remainingLabel}</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-emerald-100 rounded-full overflow-hidden">
+                                    <div class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: ${info.progressPct.toFixed(1)}%"></div>
+                                </div>
+                            </div>
+                        `;
+                    })()
+                    : '';
+
+                const statusBadge = onShift
+                    ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>On Shift Now
+                       </span>`
+                    : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                        <i class="fa-solid fa-crown text-[10px]"></i>Available Anytime
+                       </span>`;
+
+                const supervisorTag = admin.isSupervisor
+                    ? `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase tracking-wide">Supervisor</span>`
+                    : '';
+
+                const actionButtons = admin.isSupervisor
+                    ? `<div class="space-y-2 pt-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <button type="button" onclick="openSupportModal('${admin.id}')"
+                                class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs">
+                                <i class="fa-brands fa-whatsapp text-sm"></i>
+                                <span>WhatsApp Support</span>
+                            </button>
+                            <button type="button" onclick="openLeaveForSupervisor('${admin.id}')"
+                                class="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs">
+                                <i class="fa-solid fa-calendar-minus text-xs"></i>
+                                <span>File Leave</span>
+                            </button>
+                        </div>
+                        <button type="button" onclick="openCancelClassModal('${admin.id}')"
+                            class="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-ban text-xs"></i>
+                            <span>Cancel Class (Short Notice)</span>
+                        </button>
+                       </div>`
+                    : `<div class="space-y-2 pt-2">
+                        <button type="button" onclick="openSupportModal('${admin.id}')"
+                            class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center justify-center gap-2 shadow-xs">
+                            <i class="fa-brands fa-whatsapp text-base"></i>
+                            <span>Chat on WhatsApp</span>
+                        </button>
+                        <button type="button" onclick="openCancelClassModal('${admin.id}')"
+                            class="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-ban text-xs"></i>
+                            <span>Cancel Class (Short Notice)</span>
+                        </button>
+                       </div>`;
+
+                return `
+                    <article class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between gap-4 hover:border-indigo-200 transition">
+                        <div class="space-y-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    ${renderAvatarHtml(admin, 'w-12 h-12 rounded-2xl text-base')}
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <button type="button" onclick="openAdminLogsModal('${admin.id}')" title="View help request logs"
+                                                class="text-base font-extrabold text-slate-900 hover:text-indigo-600 truncate text-left transition">
+                                                ${escapeHTML(admin.name)}
+                                            </button>
+                                            ${supervisorTag}
+                                        </div>
+                                        <p class="text-xs font-medium text-slate-500 mt-0.5">
+                                            <i class="fa-regular fa-clock mr-1 text-indigo-500"></i>${escapeHTML(shiftLabel)}
+                                        </p>
+                                    </div>
+                                </div>
+                                ${statusBadge}
+                            </div>
+
+                            <div class="flex items-center justify-between text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-100">
+                                <button type="button" onclick="copyPhone('${escapeHTML(admin.whatsapp)}')" class="text-slate-600 hover:text-indigo-600 font-medium flex items-center gap-1.5 truncate">
+                                    <i class="fa-solid fa-phone text-[11px] text-slate-400"></i>
+                                    <span class="truncate">${escapeHTML(admin.whatsapp)}</span>
+                                </button>
+                                <button type="button" onclick="openAdminLogsModal('${admin.id}')"
+                                    class="px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] shrink-0 transition">
+                                    ${logsCount} ${logsCount === 1 ? 'help' : 'helps'}
+                                </button>
+                            </div>
+                            ${countdownHtml}
+                        </div>
+
+                        ${actionButtons}
+                    </article>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Render Help Request Analytics (Top Admin, Least Admin, and Bar Graph)
+         */
+        function renderHelpAnalytics() {
+            const stats = admins.map(admin => ({
+                id: admin.id,
+                name: admin.name,
+                avatar: admin.avatar,
+                isSupervisor: admin.isSupervisor,
+                count: Array.isArray(admin.helpLogs) ? admin.helpLogs.length : 0
+            }));
+
+            const totalRequests = stats.reduce((sum, item) => sum + item.count, 0);
+            totalHelpsBadge.textContent = `Total Requests: ${totalRequests}`;
+
+            if (stats.length === 0 || totalRequests === 0) {
+                topAdminInfo.textContent = 'No requests yet';
+                topAdminCount.textContent = '0 helps';
+                leastAdminInfo.textContent = 'No requests yet';
+                leastAdminCount.textContent = '0 helps';
+            } else {
+                const maxCount = Math.max(...stats.map(s => s.count));
+                const minCount = Math.min(...stats.map(s => s.count));
+                const topAdmins = stats.filter(s => s.count === maxCount);
+                const leastAdmins = stats.filter(s => s.count === minCount);
+
+                topAdminInfo.textContent = topAdmins.map(a => a.name).join(', ');
+                topAdminCount.textContent = `${maxCount} ${maxCount === 1 ? 'help' : 'helps'}`;
+
+                leastAdminInfo.textContent = leastAdmins.map(a => a.name).join(', ');
+                leastAdminCount.textContent = `${minCount} ${minCount === 1 ? 'help' : 'helps'}`;
+            }
+
+            if (stats.length === 0) {
+                helpAnalyticsChart.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">No admins configured yet.</p>`;
+                return;
+            }
+
+            const sortedStats = [...stats].sort((a, b) => b.count - a.count);
+            const highest = Math.max(...sortedStats.map(s => s.count), 1);
+
+            helpAnalyticsChart.innerHTML = sortedStats.map(item => {
+                const pctWidth = totalRequests > 0 ? Math.max((item.count / highest) * 100, item.count > 0 ? 8 : 0) : 0;
+                const sharePct = totalRequests > 0 ? Math.round((item.count / totalRequests) * 100) : 0;
+                return `
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between text-xs gap-2">
+                            <button type="button" onclick="openAdminLogsModal('${item.id}')" class="font-bold text-slate-800 hover:text-indigo-600 truncate text-left transition">
+                                ${escapeHTML(item.name)}
+                            </button>
+                            <span class="font-bold text-slate-600 shrink-0 tabular-nums">
+                                ${item.count} ${item.count === 1 ? 'help' : 'helps'} (${sharePct}%)
+                            </span>
+                        </div>
+                        <div class="w-full h-3 rounded-full bg-slate-100 overflow-hidden cursor-pointer" onclick="openAdminLogsModal('${item.id}')">
+                            <div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 transition-all duration-300" style="width: ${pctWidth}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Render Full Admin Roster
+         */
+        function renderRosterList() {
+            if (admins.length === 0) {
+                rosterListEl.innerHTML = `
+                    <div class="text-center py-8 px-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-xs text-slate-400">
+                        No admins in the schedule yet. Use the form on the left to add one.
+                    </div>
+                `;
+                return;
+            }
+
+            const refDate = getCurrentReferenceTime();
+
+            rosterListEl.innerHTML = admins.map(admin => {
+                const onShift = isAdminOnShift(admin, refDate);
+                const logsCount = Array.isArray(admin.helpLogs) ? admin.helpLogs.length : 0;
+                const workSet = new Set(Array.isArray(admin.workDays) ? admin.workDays : []);
+
+                const dayPills = DAY_NAMES.map((label, idx) => {
+                    const isWork = workSet.has(idx);
+                    return `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${isWork ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/70' : 'bg-slate-100 text-slate-400'}">${label}</span>`;
+                }).join('');
+
+                const isConfirmingDelete = deleteConfirmId === admin.id;
+                const deleteBtnClasses = isConfirmingDelete
+                    ? 'bg-rose-600 text-white hover:bg-rose-700'
+                    : 'bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600';
+
+                return `
+                    <div class="p-4 rounded-2xl border border-slate-200/90 hover:border-slate-300 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition">
+                        <div class="flex items-start sm:items-center gap-3.5 min-w-0">
+                            ${renderAvatarHtml(admin, 'w-11 h-11 rounded-xl text-sm')}
+                            <div class="min-w-0 space-y-1">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <button type="button" onclick="openAdminLogsModal('${admin.id}')" class="text-sm font-extrabold text-slate-900 hover:text-indigo-600 truncate transition">
+                                        ${escapeHTML(admin.name)}
+                                    </button>
+                                    ${admin.isSupervisor ? `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase">Supervisor</span>` : ''}
+                                    ${onShift ? `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-bold">Active</span>` : ''}
+                                    <button type="button" onclick="openAdminLogsModal('${admin.id}')" class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-bold hover:bg-indigo-100 transition">
+                                        ${logsCount} ${logsCount === 1 ? 'help' : 'helps'}
+                                    </button>
+                                </div>
+                                <p class="text-xs text-slate-500">
+                                    <span class="font-semibold text-slate-700">${formatTime12Hour(admin.startTime)} - ${formatTime12Hour(admin.endTime)}</span>
+                                    <span class="mx-1.5 text-slate-300">&bull;</span>
+                                    <span>${escapeHTML(admin.whatsapp)}</span>
+                                </p>
+                                <div class="flex flex-wrap gap-1 pt-0.5">
+                                    ${dayPills}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+                            <button type="button" onclick="editAdmin('${admin.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-bold transition flex items-center gap-1">
+                                <i class="fa-solid fa-pen text-[11px]"></i>
+                                <span>Edit</span>
+                            </button>
+                            <button type="button" onclick="handleDeleteClick('${admin.id}')" class="px-3 py-1.5 rounded-xl ${deleteBtnClasses} text-xs font-bold transition flex items-center gap-1">
+                                <i class="fa-solid fa-trash text-[11px]"></i>
+                                <span>${isConfirmingDelete ? 'Confirm?' : 'Delete'}</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Render Leave Date & Shift Checkmark Slots
+         */
+        function renderLeaveSlots() {
+            if (!Array.isArray(leaveSlots) || leaveSlots.length === 0) {
+                const todayStr = new Date().toISOString().slice(0, 10);
+                leaveSlots = [{ id: 'slot-' + Date.now(), date: todayStr, shift1: false, shift2: false }];
+            }
+
+            leaveSlotsContainer.innerHTML = leaveSlots.map((slot, idx) => {
+                const restStatus = getRestStatusForDate(slot.date);
+                const shift1Disabled = Boolean(restStatus.shift1);
+                const shift2Disabled = Boolean(restStatus.shift2);
+
+                return `
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-extrabold text-slate-700">Leave Date #${idx + 1}</span>
+                            ${leaveSlots.length > 1
+                                ? `<button type="button" onclick="removeLeaveSlot('${slot.id}')" class="text-xs font-bold text-rose-600 hover:text-rose-700 px-2 py-1 rounded-lg hover:bg-rose-50 transition">
+                                    <i class="fa-solid fa-xmark mr-1"></i>Remove
+                                   </button>`
+                                : ''}
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 mb-1">Date</label>
+                            <input type="date" value="${escapeHTML(slot.date || '')}" onchange="updateLeaveSlotDate('${slot.id}', this.value)"
+                                class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-500">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${shift1Disabled ? 'bg-purple-50/70 border-purple-200 opacity-65 cursor-not-allowed' : 'bg-white border-slate-200 cursor-pointer hover:border-indigo-300'} transition">
+                                <div class="min-w-0">
+                                    <span class="block text-xs font-extrabold text-slate-800">1st Shift</span>
+                                    <span class="block text-[11px] text-slate-500">${shift1Disabled ? 'Rest Day (Disabled)' : '12:00 am - 4:30 am'}</span>
+                                </div>
+                                <input type="checkbox" ${slot.shift1 && !shift1Disabled ? 'checked' : ''} ${shift1Disabled ? 'disabled' : ''}
+                                    onchange="toggleLeaveSlotShift('${slot.id}', 'shift1', this.checked)"
+                                    class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500">
+                            </label>
+
+                            <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${shift2Disabled ? 'bg-purple-50/70 border-purple-200 opacity-65 cursor-not-allowed' : 'bg-white border-slate-200 cursor-pointer hover:border-indigo-300'} transition">
+                                <div class="min-w-0">
+                                    <span class="block text-xs font-extrabold text-slate-800">2nd Shift</span>
+                                    <span class="block text-[11px] text-slate-500">${shift2Disabled ? 'Rest Day (Disabled)' : '8:00 pm - 10:00 pm'}</span>
+                                </div>
+                                <input type="checkbox" ${slot.shift2 && !shift2Disabled ? 'checked' : ''} ${shift2Disabled ? 'disabled' : ''}
+                                    onchange="toggleLeaveSlotShift('${slot.id}', 'shift2', this.checked)"
+                                    class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500">
+                            </label>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            updateLeavePreview();
+        }
+
+        window.updateLeaveSlotDate = function(slotId, newDate) {
+            const slot = leaveSlots.find(s => s.id === slotId);
+            if (!slot) return;
+            slot.date = newDate;
+            const restStatus = getRestStatusForDate(newDate);
+            if (restStatus.shift1) slot.shift1 = false;
+            if (restStatus.shift2) slot.shift2 = false;
+            renderLeaveSlots();
+        };
+
+        window.toggleLeaveSlotShift = function(slotId, shiftKey, checked) {
+            const slot = leaveSlots.find(s => s.id === slotId);
+            if (!slot) return;
+            slot[shiftKey] = Boolean(checked);
+            updateLeavePreview();
+        };
+
+        window.removeLeaveSlot = function(slotId) {
+            if (leaveSlots.length <= 1) return;
+            leaveSlots = leaveSlots.filter(s => s.id !== slotId);
+            renderLeaveSlots();
+        };
+
+        document.getElementById('add-leave-slot-btn').addEventListener('click', () => {
+            const lastSlot = leaveSlots[leaveSlots.length - 1];
+            let nextDateStr = new Date().toISOString().slice(0, 10);
+            if (lastSlot && lastSlot.date) {
+                const parts = lastSlot.date.split('-').map(Number);
+                if (parts.length === 3) {
+                    const nextDt = new Date(parts[0], parts[1] - 1, parts[2] + 1);
+                    if (!isNaN(nextDt.getTime())) {
+                        const yyyy = nextDt.getFullYear();
+                        const mm = String(nextDt.getMonth() + 1).padStart(2, '0');
+                        const dd = String(nextDt.getDate()).padStart(2, '0');
+                        nextDateStr = `${yyyy}-${mm}-${dd}`;
+                    }
+                }
+            }
+            leaveSlots.push({
+                id: 'slot-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+                date: nextDateStr,
+                shift1: false,
+                shift2: false
+            });
+            renderLeaveSlots();
+        });
+
+        leaveReasonInput.addEventListener('input', updateLeavePreview);
+        leaveSupervisorSelect.addEventListener('change', updateLeavePreview);
+
+        document.getElementById('copy-leave-msg-btn').addEventListener('click', () => {
+            copyTextToClipboard(buildLeaveMessageText(), 'Leave message copied!');
+        });
+
+        /**
+         * Render File Leave View
+         */
+        function renderLeaveView() {
+            const supervisors = admins.filter(a => a.isSupervisor);
+            const currentSelected = leaveSupervisorSelect.value;
+
+            if (supervisors.length === 0) {
+                leaveSupervisorSelect.innerHTML = `<option value="">No Supervisors available</option>`;
+                noSupervisorHint.classList.remove('hidden');
+            } else {
+                noSupervisorHint.classList.add('hidden');
+                leaveSupervisorSelect.innerHTML = supervisors.map(sup =>
+                    `<option value="${sup.id}">${escapeHTML(sup.name)} (${escapeHTML(sup.whatsapp)})</option>`
+                ).join('');
+
+                if (supervisors.some(s => s.id === currentSelected)) {
+                    leaveSupervisorSelect.value = currentSelected;
+                } else {
+                    leaveSupervisorSelect.value = supervisors[0].id;
+                }
+            }
+
+            renderLeaveSlots();
+        }
+
+        /**
+         * Send Leave via WhatsApp and save to Filed Leaves history
+         */
+        document.getElementById('send-leave-whatsapp-btn').addEventListener('click', () => {
+            const selectedSupId = leaveSupervisorSelect.value;
+            const supervisor = admins.find(a => a.id === selectedSupId && a.isSupervisor);
+
+            if (!supervisor) {
+                showToast('Please select a Supervisor first.', 'error');
+                return;
+            }
+
+            const cleanPhone = sanitizeWhatsAppNumber(supervisor.whatsapp);
+            if (!cleanPhone) {
+                showToast('Selected Supervisor does not have a valid WhatsApp number.', 'error');
+                return;
+            }
+
+            const messageText = buildLeaveMessageText();
+            const waUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(messageText)}`;
+
+            const newRecord = {
+                id: 'leave-' + Date.now(),
+                supervisorId: supervisor.id,
+                supervisorName: supervisor.name,
+                reason: leaveReasonInput.value.trim(),
+                dates: leaveSlots.map(s => ({
+                    date: s.date,
+                    shift1: Boolean(s.shift1),
+                    shift2: Boolean(s.shift2)
+                })),
+                message: messageText,
+                filedAt: new Date().toISOString()
+            };
+
+            filedLeaves.unshift(newRecord);
+            saveFiledLeaves();
+            updateUpcomingLeaveBanner();
+            if (!filedLeavesViewEl.classList.contains('hidden')) {
+                renderFiledLeavesView();
+            }
+
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+            showToast(`Leave logged & opened WhatsApp for ${supervisor.name}.`, 'success');
+        });
+
+        /**
+         * Check for filed leaves within 10 days and update top banner
+         */
+        function updateUpcomingLeaveBanner() {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const soonLeaves = [];
+            filedLeaves.forEach(rec => {
+                (rec.dates || []).forEach(dObj => {
+                    if (!dObj.date) return;
+                    const parts = String(dObj.date).split('-').map(Number);
+                    if (parts.length !== 3) return;
+                    const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+                    dt.setHours(0, 0, 0, 0);
+                    const diffDays = Math.ceil((dt - today) / (1000 * 60 * 60 * 24));
+                    if (diffDays >= 0 && diffDays <= 10) {
+                        soonLeaves.push({
+                            supervisorName: rec.supervisorName,
+                            dateLabel: formatLeaveDateOnly(dObj.date),
+                            diffDays
+                        });
+                    }
+                });
+            });
+
+            if (soonLeaves.length === 0) {
+                upcomingLeaveBanner.classList.add('hidden');
+                return;
+            }
+
+            soonLeaves.sort((a, b) => a.diffDays - b.diffDays);
+            const first = soonLeaves[0];
+            const whenText = first.diffDays === 0 ? 'today' : first.diffDays === 1 ? 'in 1 day' : `in ${first.diffDays} days`;
+            upcomingLeaveBannerText.textContent = `Reminder: Filed leave on ${first.dateLabel} (${whenText}) for ${first.supervisorName} (${soonLeaves.length} leave date${soonLeaves.length === 1 ? '' : 's'} within 10 days).`;
+            upcomingLeaveBanner.classList.remove('hidden');
+        }
+
+        /**
+         * Render Filed Leaves History View
+         */
+        function renderFiledLeavesView() {
+            updateUpcomingLeaveBanner();
+
+            if (!Array.isArray(filedLeaves) || filedLeaves.length === 0) {
+                filedLeavesListEl.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+                            <i class="fa-solid fa-clipboard-check text-xl"></i>
+                        </div>
+                        <h3 class="text-sm font-extrabold text-slate-900">No Filed Leaves Yet</h3>
+                        <p class="text-xs text-slate-500 mt-1">Leaves you send via the File Leave page will be saved here automatically.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            filedLeavesListEl.innerHTML = filedLeaves.map(rec => {
+                const itemsHtml = (rec.dates || []).map(dObj => {
+                    const times = [];
+                    if (dObj.shift1) times.push('12:00 am - 4:30 am');
+                    if (dObj.shift2) times.push('8:00 pm - 10:00 pm');
+                    return `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">${escapeHTML(formatLeaveDateOnly(dObj.date))} (${times.join(', ') || 'No shift'})</span>`;
+                }).join('');
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <span class="text-sm font-extrabold text-slate-900">To: ${escapeHTML(rec.supervisorName)}</span>
+                                <span class="block text-[11px] text-slate-400">Sent ${escapeHTML(formatFriendlyTimestamp(rec.filedAt))}${rec.updatedAt ? ` &bull; Edited ${escapeHTML(formatFriendlyTimestamp(rec.updatedAt))}` : ''}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 self-start sm:self-auto">
+                                <button type="button" onclick="editFiledLeave('${rec.id}')" class="text-xs font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-lg transition">
+                                    Edit
+                                </button>
+                                <button type="button" onclick="deleteFiledLeave('${rec.id}')" class="text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg transition">
+                                    Remove
+                                </button>
+                            </div>
+                        </div>
+                            <button type="button" onclick="deleteFiledLeave('${rec.id}')" class="self-start sm:self-auto text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg transition">
+                                Remove
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">${itemsHtml}</div>
+                        ${rec.reason ? `<p class="text-xs text-slate-600 bg-slate-50 px-3 py-2 rounded-xl border border-slate-100"><strong class="text-slate-800">Reason:</strong> ${escapeHTML(rec.reason)}</p>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.deleteFiledLeave = function(id) {
+            filedLeaves = filedLeaves.filter(r => r.id !== id);
+            saveFiledLeaves();
+            renderFiledLeavesView();
+            showToast('Removed filed leave record.', 'info');
+        };
+
+        /**
+         * Render Rest Days Configuration View
+         */
+        function renderRestDaysView() {
+            restDaysListEl.innerHTML = FULL_DAY_NAMES.map((dayName, dayIdx) => {
+                const cfg = restDaysConfig[dayIdx] || { shift1: false, shift2: false };
+                const s1Active = Boolean(cfg.shift1);
+                const s2Active = Boolean(cfg.shift2);
+
+                return `
+                    <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/60 transition">
+                        <div class="font-bold text-sm text-slate-900">${dayName}</div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="toggleRestDayShift(${dayIdx}, 'shift1')"
+                                class="px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${s1Active ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-slate-600 border-slate-200 hover:border-purple-300'}">
+                                <i class="fa-solid ${s1Active ? 'fa-bed' : 'fa-circle'} text-[10px]"></i>
+                                <span>1st Shift (12:00 am - 4:30 am): ${s1Active ? 'Rest Day' : 'Active'}</span>
+                            </button>
+                            <button type="button" onclick="toggleRestDayShift(${dayIdx}, 'shift2')"
+                                class="px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${s2Active ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-slate-600 border-slate-200 hover:border-purple-300'}">
+                                <i class="fa-solid ${s2Active ? 'fa-bed' : 'fa-circle'} text-[10px]"></i>
+                                <span>2nd Shift (8:00 pm - 10:00 pm): ${s2Active ? 'Rest Day' : 'Active'}</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.toggleRestDayShift = function(dayIdx, shiftKey) {
+            if (!restDaysConfig[dayIdx]) {
+                restDaysConfig[dayIdx] = { shift1: false, shift2: false };
+            }
+            restDaysConfig[dayIdx][shiftKey] = !restDaysConfig[dayIdx][shiftKey];
+            saveRestDays();
+            renderRestDaysView();
+            if (!leaveViewEl.classList.contains('hidden')) {
+                renderLeaveSlots();
+            }
+        };
+
+        document.getElementById('reset-rest-days-btn').addEventListener('click', () => {
+            restDaysConfig = {};
+            saveRestDays();
+            renderRestDaysView();
+            if (!leaveViewEl.classList.contains('hidden')) {
+                renderLeaveSlots();
+            }
+            showToast('Cleared all rest days.', 'info');
+        });
+
+        /**
+         * Main Dashboard Update Loop (Clock, Active Admins, Analytics, Roster)
+         */
+        function updateDashboard() {
+            const refDate = getCurrentReferenceTime();
+            if (liveTimeEl) {
+                liveTimeEl.textContent = refDate.toLocaleTimeString('en-US', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: true
+                });
+            }
+            if (liveDateEl) {
+                liveDateEl.textContent = refDate.toLocaleDateString('en-US', {
+                    weekday: 'long',
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                });
+            }
+
+            renderActiveAdmins(refDate);
+            renderHelpAnalytics();
+            renderRosterList();
+            updateUpcomingLeaveBanner();
+        }
+
+        // Form Submit: Add or Update Admin Schedule
+        adminForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            const name = adminNameInput.value.trim();
+            const whatsapp = adminWhatsappInput.value.trim();
+            const startTime = shiftStartInput.value;
+            const endTime = shiftEndInput.value;
+            const isSupervisor = Boolean(adminIsSupervisorInput.checked);
+            const selectedDays = Array.from(dayCheckboxes)
+                .filter(cb => cb.checked)
+                .map(cb => parseInt(cb.value, 10));
+
+            if (!name || !whatsapp) {
+                showToast('Please enter both Admin Name and WhatsApp Number.', 'error');
+                return;
+            }
+            if (selectedDays.length === 0) {
+                showToast('Please select at least one working day.', 'error');
+                return;
+            }
+
+            const existingId = adminIdInput.value;
+            if (existingId) {
+                const idx = admins.findIndex(a => a.id === existingId);
+                if (idx !== -1) {
+                    admins[idx] = {
+                        ...admins[idx],
+                        name,
+                        whatsapp,
+                        startTime,
+                        endTime,
+                        workDays: selectedDays,
+                        isSupervisor,
+                        avatar: currentAvatarDataUrl
+                    };
+                    showToast(`Updated schedule for ${name}!`, 'success');
+                }
+            } else {
+                admins.push({
+                    id: 'adm-' + Date.now(),
+                    name,
+                    whatsapp,
+                    startTime,
+                    endTime,
+                    workDays: selectedDays,
+                    isSupervisor,
+                    avatar: currentAvatarDataUrl,
+                    helpLogs: []
+                });
+                showToast(`Added ${name} to the schedule!`, 'success');
+            }
+
+            saveAdmins();
+            resetForm();
+            updateDashboard();
+        });
+
+        // Quick-select Working Days
+        document.getElementById('select-weekdays').addEventListener('click', () => {
+            dayCheckboxes.forEach(cb => {
+                const dayNum = parseInt(cb.value, 10);
+                cb.checked = dayNum >= 1 && dayNum <= 5;
+            });
+        });
+
+        document.getElementById('select-alldays').addEventListener('click', () => {
+            dayCheckboxes.forEach(cb => { cb.checked = true; });
+        });
+
+        // Overnight shift hint on time change
+        shiftStartInput.addEventListener('change', checkOvernightShiftHint);
+        shiftEndInput.addEventListener('change', checkOvernightShiftHint);
+
+        // Test Time Simulator Toggle
+        simToggle.addEventListener('change', () => {
+            simDatetime.disabled = !simToggle.checked;
+            if (simToggle.checked && !simDatetime.value) {
+                const now = new Date();
+                now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+                simDatetime.value = now.toISOString().slice(0, 16);
+            }
+            updateDashboard();
+        });
+        simDatetime.addEventListener('change', updateDashboard);
+
+        // Sample Data Reset
+        document.getElementById('reset-demo-btn').addEventListener('click', () => {
+            admins = JSON.parse(JSON.stringify(SAMPLE_ADMINS));
+            saveAdmins();
+            resetForm();
+            updateDashboard();
+            showToast('Loaded sample admin schedules.', 'info');
+        });
+
+        // Export JSON
+        document.getElementById('export-json-btn').addEventListener('click', () => {
+            try {
+                const blob = new Blob([JSON.stringify(admins, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `admin_schedules_${new Date().toISOString().slice(0, 10)}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('Exported admin schedules to JSON.', 'success');
+            } catch (err) {
+                showToast('Failed to export JSON.', 'error');
+            }
+        });
+
+        // Import JSON
+        const importJsonInput = document.getElementById('import-json-input');
+        document.getElementById('import-json-btn').addEventListener('click', () => importJsonInput.click());
+        importJsonInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    const parsed = JSON.parse(event.target.result);
+                    if (!Array.isArray(parsed)) throw new Error('Invalid format');
+                    admins = parsed.map(a => ({
+                        ...a,
+                        id: a.id || ('adm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+                        isSupervisor: Boolean(a.isSupervisor),
+                        avatar: a.avatar || '',
+                        workDays: Array.isArray(a.workDays) ? a.workDays : [1, 2, 3, 4, 5],
+                        helpLogs: Array.isArray(a.helpLogs) ? a.helpLogs.map(log => {
+                            if (typeof log === 'string') {
+                                return { id: 'log-' + Math.random().toString(36).slice(2, 8), timestamp: log, formatted: formatFriendlyTimestamp(log) };
+                            }
+                            return { ...log, formatted: log.formatted || formatFriendlyTimestamp(log.timestamp) };
+                        }) : []
+                    }));
+                    saveAdmins();
+                    updateDashboard();
+                    showToast(`Imported ${admins.length} admin(s) successfully!`, 'success');
+                } catch (err) {
+                    showToast('Invalid JSON file. Please check the format.', 'error');
+                }
+                importJsonInput.value = '';
+            };
+            reader.readAsText(file);
+        });
+
+        /**
+         * Initialize application on load
+         */
+        function init() {
+            try {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                if (stored) {
+                    const parsed = JSON.parse(stored);
+                    if (Array.isArray(parsed)) {
+                        admins = parsed.map(a => ({
+                            ...a,
+                            isSupervisor: Boolean(a.isSupervisor),
+                            avatar: a.avatar || '',
+                            helpLogs: Array.isArray(a.helpLogs) ? a.helpLogs : []
+                        }));
+                    } else {
+                        admins = JSON.parse(JSON.stringify(SAMPLE_ADMINS));
+                    }
+                } else {
+                    admins = JSON.parse(JSON.stringify(SAMPLE_ADMINS));
+                    saveAdmins();
+                }
+            } catch (e) {
+                admins = JSON.parse(JSON.stringify(SAMPLE_ADMINS));
+            }
+
+            try {
+                const storedLeaves = localStorage.getItem(FILED_LEAVES_KEY);
+                if (storedLeaves) filedLeaves = JSON.parse(storedLeaves) || [];
+            } catch (e) {
+                filedLeaves = [];
+            }
+
+            try {
+                const storedRestDays = localStorage.getItem(REST_DAYS_KEY);
+                if (storedRestDays) restDaysConfig = JSON.parse(storedRestDays) || {};
+            } catch (e) {
+                restDaysConfig = {};
+            }
+
+            updateUpcomingLeaveBanner();
+            updateDashboard();
+            setInterval(updateDashboard, 1000);
+        }
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
